@@ -140,6 +140,7 @@ code{overflow-wrap:anywhere;font-size:14px}
 <section class="view" id="v-roles">
 <div class="bar">
 <input type="search" id="q" placeholder="Search company, role, city" aria-label="Search">
+<select id="cat" aria-label="Category"><option value="">All categories</option></select>
 <select id="sort" aria-label="Sort"><option value="plan">By planned apply date</option><option value="fit">Best fit first</option><option value="upd">Recently updated</option><option value="co">Company A–Z</option><option value="todo">Open to-dos first</option></select>
 <label class="tg"><input type="checkbox" id="hide" checked> Hide closed postings</label>
 </div>
@@ -159,7 +160,7 @@ code{overflow-wrap:anywhere;font-size:14px}
 </section>
 
 <details><summary>How AI agents update this site</summary>
-<p>Every role is one document in the <code>positions</code>  collection of this page's database, id = company-role slug. The calendar reads: <code>planDate</code> (day to apply, YYYY-MM-DD), <code>deadline</code>, <code>todo</code> + <code>todoDue</code>, <code>appliedOn</code>, <code>expectedOpen</code> (for roles not posted yet, YYYY-MM or YYYY-MM-DD). Other fields: company, title, stage (To apply, Applied, Interviewing, Offer, Rejected, Skipped), appStatus, team, location, pay, term, posting (open, closed, unclear), fit 1–5, fitWhy, flags, url, contacts, contactTip, linkedinSearch, notes (the owner's own; never overwrite). Stamp every change with <code>updatedBy</code> and <code>updatedAt</code>.</p>
+<p>Every role is one document in the <code>positions</code>  collection of this page's database, id = company-role slug. The calendar reads: <code>planDate</code> (day to apply, YYYY-MM-DD), <code>deadline</code>, <code>todo</code> + <code>todoDue</code>, <code>appliedOn</code>, <code>expectedOpen</code> (for roles not posted yet, YYYY-MM or YYYY-MM-DD). Other fields: category, company, title, stage (To apply, Applied, Interviewing, Offer, Rejected, Skipped), appStatus, team, location, pay, term, posting (open, closed, unclear), fit 1–5, fitWhy, flags, url, contacts, contactTip, linkedinSearch, notes (the owner's own; never overwrite). Stamp every change with <code>updatedBy</code> and <code>updatedAt</code>.</p>
 <p>Recruiting windows live in the <code>timeline</code>  collection: start, end (YYYY-MM), kind (opens, results, milestone), label, companies, note, confidence, url.</p>
 </details>
 <p class="meta">Contacts and timing come from public pages and industry guides (Dec 2026); check a contact's current role before writing to them.</p>
@@ -253,7 +254,7 @@ function card(r){
   return `<article class="c${["Rejected","Skipped"].includes(stage)||post==="closed"&&!r.appliedOn?" dim":""}" data-id="${esc(r.id)}">
 <div class="hd"><div><div class="co">${esc(r.company)}${r.team?" · "+esc(r.team):""}</div><h2 class="ti">${esc(r.title)}</h2></div>
 <div class="fit" title="Fit ${fit} of 5" aria-label="Fit ${fit} of 5">${[1,2,3,4,5].map(i=>`<i class="${i<=fit?"on":""}"></i>`).join("")}</div></div>
-<div class="chips">${isOpen(r)&&r.planDate?`<span class="ch plan">Apply ${fmt(r.planDate)}</span>`:""}${r.expectedOpen?`<span class="ch open">Opens ~${esc(r.expectedOpen)}</span>`:""}${r.location?`<span class="ch">${esc(r.location)}</span>`:""}${r.pay?`<span class="ch">${esc(r.pay)}</span>`:""}${r.deadline?`<span class="ch">Deadline ${esc(r.deadline)}</span>`:""}${r.appliedOn&&!r.posting?"":`<span class="ch ${post==="open"?"open":post==="closed"?"closed":""}">Posting ${esc(post)}</span>`}${r.flags?`<span class="ch flag">${esc(r.flags)}</span>`:""}</div>
+<div class="chips">${r.category?`<span class="ch">${esc(r.category)}</span>`:""}${isOpen(r)&&r.planDate?`<span class="ch plan">Apply ${fmt(r.planDate)}</span>`:""}${r.expectedOpen?`<span class="ch open">Opens ~${esc(r.expectedOpen)}</span>`:""}${r.location?`<span class="ch">${esc(r.location)}</span>`:""}${r.pay?`<span class="ch">${esc(r.pay)}</span>`:""}${r.deadline?`<span class="ch">Deadline ${esc(r.deadline)}</span>`:""}${r.appliedOn&&!r.posting?"":`<span class="ch ${post==="open"?"open":post==="closed"?"closed":""}">Posting ${esc(post)}</span>`}${r.flags?`<span class="ch flag">${esc(r.flags)}</span>`:""}</div>
 ${r.appliedOn||r.appStatus?`<p class="why"><b>${r.appliedOn?"Applied "+esc(r.appliedOn):"Application"}</b>${r.appStatus?": "+esc(r.appStatus):""}</p>`:""}${r.todo?`<p class="why todo">To do${r.todoDue?" (by "+fmt(r.todoDue)+")":""}: ${esc(r.todo)}</p>`:""}
 ${r.fitWhy?`<p class="why">${esc(r.fitWhy)}</p>`:""}
 <div class="ct"><h3>Who to reach</h3>${cs.length?`<ul>${cs.map(c=>{const u=safe(c.url);return `<li><b>${u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(c.name)}</a>`:esc(c.name)}</b>${c.role?", "+esc(c.role):""}${c.confidence?` <span class="meta">(${esc(c.confidence)})</span>`:""}</li>`}).join("")}</ul>`:`<p class="meta" style="margin:0">No named person yet.</p>`}
@@ -265,9 +266,10 @@ ${url?`<a class="go" href="${esc(url)}" target="_blank" rel="noopener">Open post
 <div class="meta">${r.updatedAt?`Updated ${esc(String(r.updatedAt).slice(0,10))}${r.updatedBy?" by "+esc(r.updatedBy):""}`:""}</div>
 </article>`;
 }
-function renderRoles(){
+function cats(){const el=$("#cat"),v=el.value,cs=[...new Set(rows.map(r=>r.category).filter(Boolean))].sort();el.innerHTML=`<option value="">All categories</option>`+cs.map(c=>`<option${c===v?" selected":""}>${esc(c)}</option>`).join("")}
+function renderRoles(){cats();
   const q=$("#q").value.trim().toLowerCase(),hide=$("#hide").checked,so=$("#sort").value;
-  let v=rows.filter(r=>(!filt||(r.stage||"To apply")===filt)&&(!hide||r.posting!=="closed"||r.appliedOn)&&(!q||[r.company,r.title,r.location,r.team,r.appStatus,r.todo].join(" ").toLowerCase().includes(q)));
+  const cat=$("#cat").value;let v=rows.filter(r=>(!cat||r.category===cat)&&(!filt||(r.stage||"To apply")===filt)&&(!hide||r.posting!=="closed"||r.appliedOn)&&(!q||[r.company,r.title,r.location,r.team,r.appStatus,r.todo,r.category].join(" ").toLowerCase().includes(q)));
   const pk=r=>isOpen(r)&&r.planDate?r.planDate:"9999";
   v.sort(so==="plan"?(a,b)=>pk(a).localeCompare(pk(b))||(+b.fit||0)-(+a.fit||0):so==="co"?(a,b)=>String(a.company).localeCompare(b.company):so==="todo"?(a,b)=>(!!b.todo-!!a.todo)||String(a.company).localeCompare(b.company):so==="upd"?(a,b)=>String(b.updatedAt||"").localeCompare(a.updatedAt||""):(a,b)=>(+b.fit||0)-(+a.fit||0)||String(a.company).localeCompare(b.company));
   $("#list").innerHTML=v.map(card).join("")||(rows.length?`<div class="note">No roles match these filters.</div>`:"");
@@ -284,6 +286,7 @@ function route(){
 window.addEventListener("hashchange",route);route();
 $("#scale").addEventListener("click",e=>{const b=e.target.closest(".st");if(!b)return;filt=filt===b.dataset.s?null:b.dataset.s;save("st",filt||"");location.hash="roles";render()});
 $("#q").addEventListener("input",renderRoles);
+$("#cat").addEventListener("change",renderRoles);
 $("#sort").addEventListener("change",()=>{save("sort2",$("#sort").value);renderRoles()});
 $("#hide").addEventListener("change",()=>{save("hide",$("#hide").checked?"1":"0");renderRoles()});
 $("#prev").addEventListener("click",()=>{cur.setMonth(cur.getMonth()-1);renderCal()});

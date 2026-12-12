@@ -2,7 +2,7 @@
 
 ## Collections
 - `positions`: one document per role, id = company-role slug.
-  - Core: company, title, team, location, pay, term, posting (open|closed|unclear), fit (1-5), fitWhy, flags, url, stage (To apply|Applied|Interviewing|Offer|Rejected|Skipped), contacts [{name, role, source, confidence, url}], contactTip, linkedinSearch, notes, addedAt.
+  - Core: category (fit category), company, title, team, location, pay, term, posting (open|closed|unclear), fit (1-5), fitWhy, flags, url, stage (To apply|Applied|Interviewing|Offer|Rejected|Skipped), contacts [{name, role, source, confidence, url}], contactTip, linkedinSearch, notes, addedAt.
   - Applications: appliedOn (YYYY-MM-DD), appStatus, todo.
   - Calendar: planDate (day to apply), todoDue (date for todo), deadline, expectedOpen (YYYY-MM or YYYY-MM-DD for roles not posted yet).
 - `timeline`: one document per recruiting window: start, end (YYYY-MM), kind (opens|results|milestone), label, companies, note, confidence, url.
