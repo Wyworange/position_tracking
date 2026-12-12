@@ -9,6 +9,6 @@ A single-page tracker for summer 2027 design, UX and product internships.
 
 ## How it runs
 
-`index.html` is published as a Claude artifact. Its data lives in the artifact's database (`positions` and `timeline` collections), read with `claude.use("db")`, so the page only loads data inside claude.ai. Opened elsewhere it shows the layout without data.
+`index.html` is published as a Claude artifact. Its data lives in a private Notion page (Positions and Recruiting timeline databases), which the page reads and writes through the viewer's Notion connector with `claude.use("mcp")`. That way Claude, ChatGPT and Muse all edit the same rows. The page only loads data inside claude.ai; opened elsewhere it shows the layout without data. No application data is stored in this repo.
 
 See [AGENTS.md](AGENTS.md) for the data fields and the rules any AI agent must follow when editing.

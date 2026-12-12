@@ -160,8 +160,8 @@ code{overflow-wrap:anywhere;font-size:14px}
 </section>
 
 <details><summary>How AI agents update this site</summary>
-<p>Every role is one document in the <code>positions</code>  collection of this page's database, id = company-role slug. The calendar reads: <code>planDate</code> (day to apply, YYYY-MM-DD), <code>deadline</code>, <code>todo</code> + <code>todoDue</code>, <code>appliedOn</code>, <code>expectedOpen</code> (for roles not posted yet, YYYY-MM or YYYY-MM-DD). Other fields: category, company, title, stage (To apply, Applied, Interviewing, Offer, Rejected, Skipped), appStatus, team, location, pay, term, posting (open, closed, unclear), fit 1–5, fitWhy, flags, url, contacts, contactTip, linkedinSearch, notes (the owner's own; never overwrite). Stamp every change with <code>updatedBy</code> and <code>updatedAt</code>.</p>
-<p>Recruiting windows live in the <code>timeline</code>  collection: start, end (YYYY-MM), kind (opens, results, milestone), label, companies, note, confidence, url.</p>
+<p>The data lives in Notion, on the page <a href="https://app.notion.com/p/434ff2d7725481e0b9ffdac3f1b96785">Summer 2027 internship tracker</a>, so Claude, ChatGPT and Muse can all read and edit it through their Notion connectors. The <b>Positions</b> database has one row per role (unique <code>Key</code> = company-role slug); the <b>Recruiting timeline</b> database holds the expected hiring windows. The AI rules at the top of that Notion page apply to every agent: no duplicates, "Applied" only with proof, never overwrite <code>My notes</code>, stamp <code>Updated by</code>, dates as YYYY-MM-DD.</p>
+<p>The calendar reads <code>Plan date</code>, <code>Deadline</code>, <code>To-do</code> + <code>To-do due</code>, <code>Applied on</code> and <code>Expected open</code> (YYYY-MM). Contacts are one per line: Name | role | confidence | source | link.</p>
 </details>
 <p class="meta">Contacts and timing come from public pages and industry guides (Dec 2026); check a contact's current role before writing to them.</p>
 </main>
@@ -178,7 +178,7 @@ const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const parse=s=>{const m=/^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(s||"");return m?new Date(+m[1],+m[2]-1,+(m[3]||1)):null};
 const TODAY=ymd(new Date());
 const fmt=s=>{const d=parse(s);return d?d.toLocaleDateString("en-US",{month:"short",day:"numeric"}):""};
-let rows=[],tl=[],filt=null,db=null,canWrite=true,cur=new Date(),sel=TODAY;cur.setDate(1);
+let rows=[],tl=[],filt=null,canWrite=false,cur=new Date(),sel=TODAY;cur.setDate(1);
 try{filt=localStorage.getItem("st")||null;$("#hide").checked=localStorage.getItem("hide")!=="0";$("#sort").value=localStorage.getItem("sort2")||"plan"}catch(e){}
 function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 const isOpen=r=>(r.stage||"To apply")==="To apply";
@@ -294,37 +294,96 @@ $("#next").addEventListener("click",()=>{cur.setMonth(cur.getMonth()+1);renderCa
 $("#tod").addEventListener("click",()=>{cur=new Date();cur.setDate(1);sel=TODAY;renderCal()});
 $("#cal").addEventListener("click",e=>{const b=e.target.closest(".day");if(!b)return;sel=b.dataset.d;renderCal()});
 $("#wk").addEventListener("click",e=>{const b=e.target.closest(".wd");if(!b)return;sel=b.dataset.d;const d=parse(sel);cur=new Date(d.getFullYear(),d.getMonth(),1);location.hash="calendar";renderCal()});
+/* Data lives in Notion ("Summer 2027 internship tracker" page). The page reads and writes it
+   through the viewer's Notion connector. The old Claude db copy is only a read-only fallback. */
+const N="Notion",POS="collection://434ff2d7-7254-819c-97d5-000bc986508c",TLDS="collection://434ff2d7-7254-81ad-b44a-000ba1090c7a";
+const NOTION_PAGE="https://app.notion.com/p/434ff2d7725481e0b9ffdac3f1b96785";
+let mcp=null,live=false,nRows=null,nTl=null,fb={rows:[],tl:[]};
+const clean=v=>v==null?"":String(v).replace(/<br\s*\/?>/gi,"\n").replace(/\[([^\]]*)\]\((https?:[^)\s]*)\)/g,"$1").replace(/\\([\\`*_{}\[\]()#+\-.!|>~<&])/g,"$1").trim();
+const pid=u=>{const m=/([0-9a-f]{32})(?:\?|$)/.exec(String(u||""));return m?m[1]:""};
+function fromNotion(p){
+  const g=k=>clean(p[k]),d=k=>p["date:"+k+":start"]?String(p["date:"+k+":start"]).slice(0,10):"";
+  const cs=g("Contacts").split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const a=l.split("|").map(x=>x.trim());return{name:a[0],role:a[1]||"",confidence:a[2]||"",source:a[3]||"",url:a[4]||""}});
+  return{id:g("Key")||pid(p.url),page:pid(p.url),company:g("Company"),title:g("Role"),stage:g("Stage")||"To apply",category:g("Category"),fit:+p.Fit||0,fitWhy:g("Fit why"),flags:g("Flags"),
+    planDate:d("Plan date"),todo:g("To-do"),todoDue:d("To-do due"),deadline:d("Deadline"),appliedOn:d("Applied on"),appStatus:g("App status"),expectedOpen:g("Expected open"),
+    posting:g("Posting"),location:g("Location"),pay:g("Pay"),term:g("Term"),team:g("Team"),url:g("Link"),contacts:cs,contactTip:g("Contact tip"),linkedinSearch:g("LinkedIn search"),
+    notes:g("My notes"),updatedAt:String(p["Last edited"]||""),updatedBy:g("Updated by")};
+}
+const tlFromNotion=p=>({id:clean(p.Key)||pid(p.url),label:clean(p.Label),kind:clean(p.Kind)||"opens",start:clean(p.Start),end:clean(p.End),companies:clean(p.Companies),note:clean(p.Note),confidence:clean(p.Confidence),url:clean(p.Link)});
+function say(html){$("#status").style.display=html?"":"none";$("#status").innerHTML=html||""}
+const q=(ds,cursor)=>({data:Object.assign({mode:"rows",data_source_url:ds,limit:100},cursor?{start_cursor:cursor}:{})});
+async function more(ds,first){ // follow pagination past 100 rows
+  let out=[...(first.results||[])],c=first.has_more?first.next_cursor:null;
+  while(c){const r=await mcp.callTool(N,"notion-query-data-sources",q(ds,c));const p=r.payload||{};out.push(...(p.results||[]));c=p.has_more?p.next_cursor:null}
+  return out;
+}
+function show(){
+  if(nRows){rows=nRows;tl=nTl||[];live=true;canWrite=true;$("#addbox").style.display=""}
+  else{rows=fb.rows;tl=fb.tl;live=false;canWrite=false;$("#addbox").style.display="none"}
+  render();
+}
+const NOTION_FIX={
+  needs_reauth:"Your Notion sign-in expired. Reconnect Notion in claude.ai Settings → Connectors, then reload.",
+  server_not_connected:"Notion isn't connected for you. Add it in claude.ai Settings → Connectors, then reload.",
+  selection_required:"You have more than one Notion connector. Pick one when Claude asks, then reload.",
+  not_in_manifest:"Notion is turned off for this page. Allow it to load your tracker.",
+  approval_required:"Notion needs your OK before this page can read it.",
+  blocked_by_policy:"Notion isn't available to this page right now."};
+function notionDown(err){
+  const code=err&&err.code,msg=NOTION_FIX[code]||"Notion can't be reached right now.";
+  const ask=code==="approval_required"||code==="not_in_manifest";
+  if(["needs_reauth","server_not_connected","not_in_manifest","approval_required","blocked_by_policy","selection_required"].includes(code)){nRows=null;nTl=null}
+  say(esc(msg)+(ask?' <button class="btn" id="allow">Allow Notion</button>':"")+(nRows?" Showing the last loaded data.":fb.rows.length?" Showing an older read-only copy; edits are off.":""));
+  show();
+}
+document.addEventListener("click",async e=>{if(e.target.id!=="allow")return;e.target.disabled=true;
+  try{const r=await mcp.callTool(N,"notion-query-data-sources",q(POS));nRows=(await more(POS,r.payload||{})).map(fromNotion);say("");show();
+    mcp.invalidate(N,"notion-query-data-sources").catch(()=>{})}catch(err){notionDown(err)}});
 async function patch(id,data){
-  if(!db)return;
-  try{await db.doc("positions/"+id).update({...data,updatedBy:"wyw (page)",updatedAt:new Date().toISOString()})}
-  catch(e){$("#status").style.display="";$("#status").textContent="That change couldn't be saved. "+(e&&e.code==="invalid_argument"?"You may only have view access.":"Please try again.")}
+  const r=rows.find(x=>x.id===id);if(!mcp||!live||!r||!r.page)return;
+  const props={"Updated by":"wyw (page "+TODAY+")"};
+  if("stage" in data)props.Stage=data.stage;
+  if("planDate" in data)props["date:Plan date:start"]=data.planDate||null;
+  if("notes" in data)props["My notes"]=data.notes;
+  Object.assign(r,data);render();
+  try{await mcp.callTool(N,"notion-update-page",{page_id:r.page,command:"update_properties",properties:props});mcp.invalidate(N,"notion-query-data-sources").catch(()=>{})}
+  catch(e){say("That change may not have saved to Notion ("+esc(e&&e.code||"error")+"). Reload to check, then try again.")}
 }
 document.addEventListener("change",e=>{const t=e.target,f=t.dataset&&t.dataset.f,id=t.closest&&t.closest("[data-id]")?.dataset.id;if(!f||!id)return;
   if(f==="stage")patch(id,{stage:t.value});
-  if(f==="planDate"){patch(id,{planDate:t.value||{__delete__:true}});t.blur()}});
+  if(f==="planDate"){patch(id,{planDate:t.value});t.blur()}});
 document.addEventListener("focusout",e=>{const t=e.target;if(t.dataset?.f!=="notes")return;const id=t.closest(".c").dataset.id,r=rows.find(x=>x.id===id);if(r&&(r.notes||"")!==t.value)patch(id,{notes:t.value});setTimeout(render,0)});
 $("#add").addEventListener("submit",async e=>{
-  e.preventDefault();if(!db)return;
+  e.preventDefault();if(!mcp||!live)return;
   const f=new FormData(e.target),g=k=>String(f.get(k)||"").trim();
-  const id=(g("company")+"-"+g("title")).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80)||("role-"+Date.now());
-  const now=new Date().toISOString();
-  const doc={company:g("company"),title:g("title"),location:g("location"),pay:g("pay"),url:g("url"),fit:+g("fit")||3,posting:g("expectedOpen")?"unclear":"open",stage:"To apply",contacts:[],addedAt:now,updatedAt:now,updatedBy:"wyw (page)"};
-  if(g("planDate"))doc.planDate=g("planDate");if(/^\d{4}-\d{2}(-\d{2})?$/.test(g("expectedOpen")))doc.expectedOpen=g("expectedOpen");
-  try{await db.doc("positions/"+id).set(doc);e.target.reset()}catch(err){$("#status").style.display="";$("#status").textContent="Couldn't add that role. Please try again."}
+  const key=(g("company")+"-"+g("title")).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80)||("role-"+Date.now());
+  if(rows.some(r=>r.id===key||(r.company.toLowerCase()===g("company").toLowerCase()&&r.title.toLowerCase()===g("title").toLowerCase()))){say("That role is already on the list.");return}
+  const p={Role:g("title"),Company:g("company"),Key:key,Stage:"To apply",Fit:Math.max(1,Math.min(5,+g("fit")||3)),Posting:g("expectedOpen")?"unclear":"open","date:Added on:start":TODAY,"Updated by":"wyw (page "+TODAY+")"};
+  if(g("location"))p.Location=g("location");if(g("pay"))p.Pay=g("pay");if(g("url").startsWith("https://"))p.Link=g("url");
+  if(g("planDate"))p["date:Plan date:start"]=g("planDate");if(/^\d{4}-\d{2}(-\d{2})?$/.test(g("expectedOpen")))p["Expected open"]=g("expectedOpen");
+  const btn=e.target.querySelector("button");btn.disabled=true;
+  try{await mcp.callTool(N,"notion-create-pages",{parent:{type:"data_source_id",data_source_id:POS.slice(13)},pages:[{properties:p}]});e.target.reset();say("");mcp.invalidate(N,"notion-query-data-sources").catch(()=>{})}
+  catch(err){say("Couldn't add that role to Notion ("+esc(err&&err.code||"error")+"). Check Notion before trying again, it may have been added.")}
+  finally{btn.disabled=false}
 });
 render();
 (async()=>{
-  const t=setTimeout(()=>{$("#status").textContent=rows.length?"Showing saved data; it may be out of date.":"The shared list can't be reached yet."},10000);
-  if(typeof claude==="undefined"||!claude.use){clearTimeout(t);$("#status").innerHTML='Your data is private and only loads inside Claude. <a href="https://claude.ai/artifact/VnUbf7L2vX6P9DDT6dFxfv">Open the tracker in Claude</a>.';return}
-  db=await claude.use("db");
-  if(!db){clearTimeout(t);$("#status").textContent="Sign in to claude.ai to see the shared list.";return}
-  try{const u=await claude.use("user");if(u&&u.can){const w=await u.can("data.write");if(w===false){canWrite=false;$("#addbox").style.display="none"}}}catch(e){}
-  db.collection("positions").onSnapshot(s=>{
-    rows=s.docs.map(d=>({id:d.id,...d.data()}));
-    if(!s.metadata.fromCache){clearTimeout(t);$("#status").style.display=rows.length?"none":"";if(!rows.length)$("#status").textContent="No roles yet."}
-    render();
-  },e=>{clearTimeout(t);$("#status").style.display="";$("#status").textContent="The shared list stopped updating. Reload the page to reconnect."});
-  db.collection("timeline").onSnapshot(s=>{tl=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+  if(typeof claude==="undefined"||!claude.use){say('Your data is private and only loads inside Claude. <a href="https://claude.ai/artifact/VnUbf7L2vX6P9DDT6dFxfv">Open the tracker in Claude</a>, or open it <a href="'+NOTION_PAGE+'">in Notion</a>.');return}
+  say("Loading your tracker from Notion…");
+  claude.use("db").then(db=>{if(!db)return;
+    db.collection("positions").onSnapshot(s=>{fb.rows=s.docs.map(d=>({id:d.id,...d.data()}));if(!live&&!nRows)show()},()=>{});
+    db.collection("timeline").onSnapshot(s=>{fb.tl=s.docs.map(d=>({id:d.id,...d.data()}));if(!live&&!nRows)show()},()=>{});
+  }).catch(()=>{});
+  mcp=await claude.use("mcp");
+  if(!mcp){say("Notion isn't available in this view. Open the tracker in claude.ai, or "+'<a href="'+NOTION_PAGE+'">open it in Notion</a>.');return}
+  mcp.watchTool(N,"notion-query-data-sources",q(POS),async ev=>{
+    if(ev.type==="error")return notionDown(ev.error);
+    try{nRows=(await more(POS,ev.result.payload||{})).map(fromNotion)}catch(err){return notionDown(err)}
+    const at=ev.result.cache?new Date(ev.result.cache.storedAt):null;
+    say(at&&Date.now()-at>120000?"Showing Notion data from "+esc(at.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))+"; refreshing…":"");
+    show();
+  },{refetchInterval:60000});
+  mcp.watchTool(N,"notion-query-data-sources",q(TLDS),ev=>{if(ev.type!=="data")return;nTl=((ev.result.payload||{}).results||[]).map(tlFromNotion);if(nRows)show()},{refetchInterval:300000});
 })();
 }
 </script>
