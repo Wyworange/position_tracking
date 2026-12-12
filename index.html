@@ -315,6 +315,7 @@ $("#add").addEventListener("submit",async e=>{
 render();
 (async()=>{
   const t=setTimeout(()=>{$("#status").textContent=rows.length?"Showing saved data; it may be out of date.":"The shared list can't be reached yet."},10000);
+  if(typeof claude==="undefined"||!claude.use){clearTimeout(t);$("#status").innerHTML='Your data is private and only loads inside Claude. <a href="https://claude.ai/artifact/VnUbf7L2vX6P9DDT6dFxfv">Open the tracker in Claude</a>.';return}
   db=await claude.use("db");
   if(!db){clearTimeout(t);$("#status").textContent="Sign in to claude.ai to see the shared list.";return}
   try{const u=await claude.use("user");if(u&&u.can){const w=await u.can("data.write");if(w===false){canWrite=false;$("#addbox").style.display="none"}}}catch(e){}
