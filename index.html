@@ -368,7 +368,9 @@ function netFromNotion(p){
     source:g("Source"),linkedin:g("LinkedIn search"),notes:g("My notes"),positions:ids(p.Positions)};
 }
 function say(html){$("#status").style.display=html?"":"none";$("#status").innerHTML=html||""}
-const q=(ds,cursor)=>({data:Object.assign({mode:"rows",data_source_url:ds,limit:100},cursor?{start_cursor:cursor}:{})});
+/* Saved-view queries: they don't use the workspace's shared SQL/rows query allowance that ChatGPT and Muse also need. */
+const VIEW={[POS]:"view://434ff2d7-7254-8123-9ccb-000c7af14d68",[TLDS]:"view://434ff2d7-7254-81b2-94fa-000c2309cae8",[NETDS]:"view://435ff2d7-7254-8145-ad4e-000c462c8c64"};
+const q=(ds,cursor)=>({data:Object.assign({mode:"view",view_url:VIEW[ds],page_size:100},cursor?{start_cursor:cursor}:{})});
 async function more(ds,first){ // follow pagination past 100 rows
   let out=[...(first.results||[])],c=first.has_more?first.next_cursor:null;
   while(c){const r=await mcp.callTool(N,"notion-query-data-sources",q(ds,c));const p=r.payload||{};out.push(...(p.results||[]));c=p.has_more?p.next_cursor:null}
@@ -450,9 +452,9 @@ render();
     const at=ev.result.cache?new Date(ev.result.cache.storedAt):null;
     say(at&&Date.now()-at>120000?"Showing Notion data from "+esc(at.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))+"; refreshing…":"");
     show();
-  },{refetchInterval:60000});
-  mcp.watchTool(N,"notion-query-data-sources",q(NETDS),async ev=>{if(ev.type!=="data")return;try{net=(await more(NETDS,ev.result.payload||{})).map(netFromNotion)}catch(err){return}if(nRows)show()},{refetchInterval:120000});
-  mcp.watchTool(N,"notion-query-data-sources",q(TLDS),ev=>{if(ev.type!=="data")return;nTl=((ev.result.payload||{}).results||[]).map(tlFromNotion);if(nRows)show()},{refetchInterval:300000});
+  },{refetchInterval:600000});
+  mcp.watchTool(N,"notion-query-data-sources",q(NETDS),async ev=>{if(ev.type!=="data")return;try{net=(await more(NETDS,ev.result.payload||{})).map(netFromNotion)}catch(err){return}if(nRows)show()},{refetchInterval:900000});
+  mcp.watchTool(N,"notion-query-data-sources",q(TLDS),ev=>{if(ev.type!=="data")return;nTl=((ev.result.payload||{}).results||[]).map(tlFromNotion);if(nRows)show()},{refetchInterval:3600000});
 })();
 }
 </script>
