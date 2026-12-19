@@ -104,6 +104,10 @@ code{overflow-wrap:anywhere;font-size:14px}
 .track i{position:absolute;top:0;bottom:0;border-radius:7px;background:var(--ok)}
 .track i.results{background:var(--blue)}.track i.milestone{background:var(--ink)}.track i.role{background:var(--acc)}
 .track b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--acc)}
+.net .ch.hi{color:var(--bad);border-color:currentColor}.net .ch.ask{color:var(--acc);border-color:currentColor}
+.net dl{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;font-size:14px}.net dt{color:var(--mute)}.net dd{margin:0}
+.net .nx{font-weight:500}.net .late{color:var(--bad);font-size:13px}
+.k.net{background:var(--ok)}
 @media(max-width:800px){.today{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.scale{grid-template-columns:repeat(3,minmax(0,1fr))}.st:nth-child(4){border-left:0}.st{padding-bottom:10px}.day{padding:4px}.dot{width:7px;height:7px}.wd b{font-size:18px}}
 @media(prefers-reduced-motion:no-preference){.c{transition:opacity .2s}}
@@ -112,7 +116,7 @@ code{overflow-wrap:anywhere;font-size:14px}
 <h1>Summer 2027 internships</h1>
 <p class="sub">Goal: a summer 2027 internship where you ship real, hands-on work and can turn it into a full-time offer. Start each day on Today; dots on the calendar show how many applications, to-dos and deadlines fall on each day.</p>
 <div class="scale" id="scale"></div>
-<nav class="tabs" aria-label="Views"><a href="#today">Today</a><a href="#calendar">Calendar</a><a href="#timeline">Recruiting timeline</a><a href="#roles">All roles</a></nav>
+<nav class="tabs" aria-label="Views"><a href="#today">Today</a><a href="#calendar">Calendar</a><a href="#timeline">Recruiting timeline</a><a href="#roles">All roles</a><a href="#network">Networking</a></nav>
 <div id="status" class="note">Loading the shared list…</div>
 
 <section class="view" id="v-today">
@@ -120,6 +124,7 @@ code{overflow-wrap:anywhere;font-size:14px}
 <div class="panel"><h2 id="tdh">Today</h2><div class="rows" id="tdl"></div></div>
 <div class="panel"><div class="big" id="tdn">0</div><p class="meta" style="margin:4px 0 14px">items due today (including overdue)</p>
 <h2>Next 7 days</h2><div class="week" id="wk"></div>
+<h2 style="margin-top:18px">Networking due</h2><div class="rows" id="tdnet"></div>
 <h2 style="margin-top:18px">Opening soon</h2><div class="rows" id="soon"></div></div>
 </div>
 </section>
@@ -159,9 +164,21 @@ code{overflow-wrap:anywhere;font-size:14px}
 </form></details>
 </section>
 
+<section class="view" id="v-network">
+<p class="sub">People, alumni searches, communities and events for referrals and long-term relationships. You send every message; after you do, change the status here and the last-contact date is set for you.</p>
+<div class="bar">
+<input type="search" id="nq" placeholder="Search name, company, role" aria-label="Search networking">
+<select id="nst" aria-label="Status"><option value="todo">To reach out</option><option value="active">In conversation</option><option value="done">Chat done / referred / keep warm</option><option value="">All statuses</option></select>
+<select id="nty" aria-label="Type"><option value="Person">People</option><option value="">All types</option><option value="Alumni search">Alumni searches</option><option value="Community">Communities</option><option value="Event">Events</option><option value="School resource">School resources</option></select>
+<select id="nso" aria-label="Sort"><option value="pri">Priority, then due date</option><option value="due">Next step due</option><option value="org">Company A–Z</option></select>
+</div>
+<div class="list net" id="nlist"></div>
+</section>
+
 <details><summary>How AI agents update this site</summary>
-<p>Every role is one document in the <code>positions</code>  collection of this page's database, id = company-role slug. The calendar reads: <code>planDate</code> (day to apply, YYYY-MM-DD), <code>deadline</code>, <code>todo</code> + <code>todoDue</code>, <code>appliedOn</code>, <code>expectedOpen</code> (for roles not posted yet, YYYY-MM or YYYY-MM-DD). Other fields: category, company, title, stage (To apply, Applied, Interviewing, Offer, Rejected, Skipped), appStatus, team, location, pay, term, posting (open, closed, unclear), fit 1–5, fitWhy, flags, url, contacts, contactTip, linkedinSearch, notes (the owner's own; never overwrite). Stamp every change with <code>updatedBy</code> and <code>updatedAt</code>.</p>
-<p>Recruiting windows live in the <code>timeline</code>  collection: start, end (YYYY-MM), kind (opens, results, milestone), label, companies, note, confidence, url.</p>
+<p>The data lives in Notion, on the page <a href="https://app.notion.com/p/434ff2d7725481e0b9ffdac3f1b96785">Summer 2027 internship tracker</a>, so Claude, ChatGPT and Muse can all read and edit it through their Notion connectors. The <b>Positions</b> database has one row per role (unique <code>Key</code> = company-role slug); the <b>Recruiting timeline</b> database holds the expected hiring windows. The AI rules at the top of that Notion page apply to every agent: no duplicates, "Applied" only with proof, never overwrite <code>My notes</code>, stamp <code>Updated by</code>, dates as YYYY-MM-DD.</p>
+<p>The <b>Networking</b> tab reads the Networking database (Status, Next step, Next step due, Priority, Ask, Positions link); changing a status here also sets Last contact.</p>
+<p>The calendar reads <code>Plan date</code>, <code>Deadline</code>, <code>To-do</code> + <code>To-do due</code>, <code>Applied on</code> and <code>Expected open</code> (YYYY-MM). Contacts are one per line: Name | role | confidence | source | link.</p>
 </details>
 <p class="meta">Contacts and timing come from public pages and industry guides (Dec 2026); check a contact's current role before writing to them.</p>
 </main>
@@ -178,7 +195,7 @@ const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const parse=s=>{const m=/^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(s||"");return m?new Date(+m[1],+m[2]-1,+(m[3]||1)):null};
 const TODAY=ymd(new Date());
 const fmt=s=>{const d=parse(s);return d?d.toLocaleDateString("en-US",{month:"short",day:"numeric"}):""};
-let rows=[],tl=[],filt=null,db=null,canWrite=true,cur=new Date(),sel=TODAY;cur.setDate(1);
+let rows=[],tl=[],filt=null,canWrite=false,cur=new Date(),sel=TODAY;cur.setDate(1);
 try{filt=localStorage.getItem("st")||null;$("#hide").checked=localStorage.getItem("hide")!=="0";$("#sort").value=localStorage.getItem("sort2")||"plan"}catch(e){}
 function save(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 const isOpen=r=>(r.stage||"To apply")==="To apply";
@@ -274,18 +291,50 @@ function renderRoles(){cats();
   v.sort(so==="plan"?(a,b)=>pk(a).localeCompare(pk(b))||(+b.fit||0)-(+a.fit||0):so==="co"?(a,b)=>String(a.company).localeCompare(b.company):so==="todo"?(a,b)=>(!!b.todo-!!a.todo)||String(a.company).localeCompare(b.company):so==="upd"?(a,b)=>String(b.updatedAt||"").localeCompare(a.updatedAt||""):(a,b)=>(+b.fit||0)-(+a.fit||0)||String(a.company).localeCompare(b.company));
   $("#list").innerHTML=v.map(card).join("")||(rows.length?`<div class="note">No roles match these filters.</div>`:"");
 }
+let net=[];
+const NST={todo:["Not contacted","Draft ready"],active:["Contacted","Replied"],done:["Chat done","Referred","Keep warm"]};
+const NSTATUS=["Not contacted","Draft ready","Contacted","Replied","Chat done","Referred","Keep warm"];
+const PRI={High:0,Medium:1,Low:2};
+const netOpen=n=>!NST.done.includes(n.status);
+function netCard(n){
+  const role=[n.role,n.org].filter(Boolean).join(" · "),src=safe(n.source),li=safe(n.linkedin);
+  const late=n.due&&n.due<TODAY&&netOpen(n);
+  const jobs=n.positions.map(id=>rows.find(r=>r.page===id)).filter(Boolean);
+  const chips=[n.priority?`<span class="ch${n.priority==="High"?" hi":""}">${esc(n.priority)} priority</span>`:"",n.ask?`<span class="ch ask">${esc(n.ask)}</span>`:"",n.track?`<span class="ch">${esc(n.track)}</span>`:"",n.type&&n.type!=="Person"?`<span class="ch">${esc(n.type)}</span>`:"",...n.connection.map(c=>`<span class="ch">${esc(c)}</span>`),n.confidence?`<span class="ch">${esc(n.confidence)} confidence</span>`:""].join("");
+  const dl=[["Why them",n.why],["Angle",n.angle],["Event",n.event?fmt(n.event):""],["Roles",jobs.map(r=>esc(r.company+" · "+r.title)).join("<br>")],["Last contact",n.last?fmt(n.last):""]].filter(x=>x[1]).map(([k,v])=>`<dt>${k}</dt><dd>${k==="Roles"?v:esc(v)}</dd>`).join("");
+  const st=canWrite?`<label>Status <select data-nf="status">${NSTATUS.map(s=>`<option${s===n.status?" selected":""}>${esc(s)}</option>`).join("")}</select></label>`:`<span class="meta">${esc(n.status)}</span>`;
+  return `<article class="c${netOpen(n)?"":" dim"}" data-nid="${esc(n.page)}">
+<div class="hd"><div><div class="co">${esc(role)}</div><h3 class="ti">${esc(n.name)}</h3></div></div>
+<div class="chips">${chips}</div>
+${n.next?`<p class="why nx">Next: ${esc(n.next)}${n.due?` <span class="${late?"late":"meta"}">${late?"overdue since ":"by "}${fmt(n.due)}</span>`:""}</p>`:""}
+${dl?`<dl>${dl}</dl>`:""}
+${canWrite?`<textarea data-nf="notes" placeholder="My notes" aria-label="My notes">${esc(n.notes)}</textarea>`:n.notes?`<p class="meta">${esc(n.notes)}</p>`:""}
+<div class="ft">${st}<span style="display:flex;gap:8px;flex-wrap:wrap">${li?`<a class="ghost go" style="background:var(--card);color:var(--ink);border:1px solid var(--line)" href="${esc(li)}" target="_blank" rel="noopener">LinkedIn</a>`:""}${src?`<a class="go" href="${esc(src)}" target="_blank" rel="noopener">Source</a>`:""}</span></div>
+</article>`;
+}
+function renderNet(){
+  const q=$("#nq").value.trim().toLowerCase(),st=$("#nst").value,ty=$("#nty").value,so=$("#nso").value;
+  let v=net.filter(n=>(!st||NST[st].includes(n.status))&&(!ty||n.type===ty)&&(!q||[n.name,n.org,n.role,n.why,n.next,n.connection.join(" ")].join(" ").toLowerCase().includes(q)));
+  const dk=n=>n.due||"9999";
+  v.sort(so==="due"?(a,b)=>dk(a).localeCompare(dk(b)):so==="org"?(a,b)=>String(a.org).localeCompare(b.org):(a,b)=>((PRI[a.priority]??3)-(PRI[b.priority]??3))||dk(a).localeCompare(dk(b)));
+  $("#nlist").innerHTML=v.map(netCard).join("")||`<div class="note">${net.length?"No one matches these filters.":"Networking loads from Notion inside Claude."}</div>`;
+  const due=net.filter(n=>netOpen(n)&&n.due&&n.due<=TODAY).sort((a,b)=>((PRI[a.priority]??3)-(PRI[b.priority]??3))||a.due.localeCompare(b.due));
+  $("#tdnet").innerHTML=due.length?due.slice(0,6).map(n=>`<div class="r"><span class="k net">Network</span><div class="nm">${esc(n.name)}<small>${esc(n.next||n.ask||"")}${n.due<TODAY?` <span class="late">Overdue since ${fmt(n.due)}</span>`:""}</small></div><a class="ghost" style="display:inline-flex;align-items:center;text-decoration:none" href="#network">View</a></div>`).join("")+(due.length>6?`<p class="meta">+${due.length-6} more under Networking</p>`:""):`<p class="meta">No networking follow-ups due.</p>`;
+}
 function render(){
   const act=document.activeElement;if(act&&(act.tagName==="TEXTAREA"||act.type==="date")&&act.closest("main"))return;
-  scale();renderToday();renderCal();renderTl();renderRoles();
+  scale();renderToday();renderCal();renderTl();renderRoles();renderNet();
 }
 function route(){
-  let h=location.hash.slice(1);if(!["today","calendar","timeline","roles"].includes(h))h="today";
+  let h=location.hash.slice(1);if(!["today","calendar","timeline","roles","network"].includes(h))h="today";
   for(const s of document.querySelectorAll(".view"))s.classList.toggle("on",s.id==="v-"+h);
   for(const a of document.querySelectorAll("nav.tabs a")){if(a.getAttribute("href")==="#"+h)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}
 }
 window.addEventListener("hashchange",route);route();
 $("#scale").addEventListener("click",e=>{const b=e.target.closest(".st");if(!b)return;filt=filt===b.dataset.s?null:b.dataset.s;save("st",filt||"");location.hash="roles";render()});
 $("#q").addEventListener("input",renderRoles);
+for(const id of ["#nq","#nst","#nty","#nso"])$(id).addEventListener(id==="#nq"?"input":"change",()=>{if(id!=="#nq")save(id.slice(1),$(id).value);renderNet()});
+try{for(const id of ["nst","nty","nso"]){const v=localStorage.getItem(id);if(v!=null)$("#"+id).value=v}}catch(e){}
 $("#cat").addEventListener("change",renderRoles);
 $("#sort").addEventListener("change",()=>{save("sort2",$("#sort").value);renderRoles()});
 $("#hide").addEventListener("change",()=>{save("hide",$("#hide").checked?"1":"0");renderRoles()});
@@ -294,37 +343,118 @@ $("#next").addEventListener("click",()=>{cur.setMonth(cur.getMonth()+1);renderCa
 $("#tod").addEventListener("click",()=>{cur=new Date();cur.setDate(1);sel=TODAY;renderCal()});
 $("#cal").addEventListener("click",e=>{const b=e.target.closest(".day");if(!b)return;sel=b.dataset.d;renderCal()});
 $("#wk").addEventListener("click",e=>{const b=e.target.closest(".wd");if(!b)return;sel=b.dataset.d;const d=parse(sel);cur=new Date(d.getFullYear(),d.getMonth(),1);location.hash="calendar";renderCal()});
-async function patch(id,data){
-  if(!db)return;
-  try{await db.doc("positions/"+id).update({...data,updatedBy:"wyw (page)",updatedAt:new Date().toISOString()})}
-  catch(e){$("#status").style.display="";$("#status").textContent="That change couldn't be saved. "+(e&&e.code==="invalid_argument"?"You may only have view access.":"Please try again.")}
+/* Data lives in Notion ("Summer 2027 internship tracker" page). The page reads and writes it
+   through the viewer's Notion connector. The old Claude db copy is only a read-only fallback. */
+const N="Notion",POS="collection://434ff2d7-7254-819c-97d5-000bc986508c",TLDS="collection://434ff2d7-7254-81ad-b44a-000ba1090c7a",NETDS="collection://435ff2d7-7254-812e-8c6f-000b42b01a5b";
+const NOTION_PAGE="https://app.notion.com/p/434ff2d7725481e0b9ffdac3f1b96785";
+let mcp=null,live=false,nRows=null,nTl=null,fb={rows:[],tl:[]};
+const clean=v=>v==null?"":String(v).replace(/<br\s*\/?>/gi,"\n").replace(/\[([^\]]*)\]\((https?:[^)\s]*)\)/g,"$1").replace(/\\([\\`*_{}\[\]()#+\-.!|>~<&])/g,"$1").trim();
+const pid=u=>{const m=/([0-9a-f]{32})(?:\?|$)/.exec(String(u||""));return m?m[1]:""};
+function fromNotion(p){
+  const g=k=>clean(p[k]),d=k=>p["date:"+k+":start"]?String(p["date:"+k+":start"]).slice(0,10):"";
+  const cs=g("Contacts").split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const a=l.split("|").map(x=>x.trim());return{name:a[0],role:a[1]||"",confidence:a[2]||"",source:a[3]||"",url:a[4]||""}});
+  return{id:g("Key")||pid(p.url),page:pid(p.url),company:g("Company"),title:g("Role"),stage:g("Stage")||"To apply",category:g("Category"),fit:+p.Fit||0,fitWhy:g("Fit why"),flags:g("Flags"),
+    planDate:d("Plan date"),todo:g("To-do"),todoDue:d("To-do due"),deadline:d("Deadline"),appliedOn:d("Applied on"),appStatus:g("App status"),expectedOpen:g("Expected open"),
+    posting:g("Posting"),location:g("Location"),pay:g("Pay"),term:g("Term"),team:g("Team"),url:g("Link"),contacts:cs,contactTip:g("Contact tip"),linkedinSearch:g("LinkedIn search"),
+    notes:g("My notes"),updatedAt:String(p["Last edited"]||""),updatedBy:g("Updated by")};
 }
+const tlFromNotion=p=>({id:clean(p.Key)||pid(p.url),label:clean(p.Label),kind:clean(p.Kind)||"opens",start:clean(p.Start),end:clean(p.End),companies:clean(p.Companies),note:clean(p.Note),confidence:clean(p.Confidence),url:clean(p.Link)});
+const ids=v=>(String(v||"").match(/[0-9a-f]{32}/g)||[]);
+const list=v=>{if(Array.isArray(v))return v.map(clean);try{const a=JSON.parse(v);if(Array.isArray(a))return a.map(clean)}catch(e){}return clean(v)?clean(v).split(/,\s*/):[]};
+function netFromNotion(p){
+  const g=k=>clean(p[k]),d=k=>p["date:"+k+":start"]?String(p["date:"+k+":start"]).slice(0,10):"";
+  return{page:pid(p.url),name:g("Name"),type:g("Type"),org:g("Org"),role:g("Their role"),status:g("Status")||"Not contacted",ask:g("Ask"),track:g("Track"),priority:g("Priority"),confidence:g("Confidence"),
+    connection:list(p.Connection),why:g("Why them"),angle:g("Suggested angle"),next:g("Next step"),due:d("Next step due"),last:d("Last contact"),event:d("Event date"),
+    source:g("Source"),linkedin:g("LinkedIn search"),notes:g("My notes"),positions:ids(p.Positions)};
+}
+function say(html){$("#status").style.display=html?"":"none";$("#status").innerHTML=html||""}
+/* Saved-view queries: they don't use the workspace's shared SQL/rows query allowance that ChatGPT and Muse also need. */
+const VIEW={[POS]:"view://434ff2d7-7254-8123-9ccb-000c7af14d68",[TLDS]:"view://434ff2d7-7254-81b2-94fa-000c2309cae8",[NETDS]:"view://435ff2d7-7254-8145-ad4e-000c462c8c64"};
+const q=(ds,cursor)=>({data:Object.assign({mode:"view",view_url:VIEW[ds],page_size:100},cursor?{start_cursor:cursor}:{})});
+async function more(ds,first){ // follow pagination past 100 rows
+  let out=[...(first.results||[])],c=first.has_more?first.next_cursor:null;
+  while(c){const r=await mcp.callTool(N,"notion-query-data-sources",q(ds,c));const p=r.payload||{};out.push(...(p.results||[]));c=p.has_more?p.next_cursor:null}
+  return out;
+}
+function show(){
+  if(nRows){rows=nRows;tl=nTl||[];live=true;canWrite=true;$("#addbox").style.display=""}
+  else{rows=fb.rows;tl=fb.tl;live=false;canWrite=false;$("#addbox").style.display="none"}
+  render();
+}
+const NOTION_FIX={
+  needs_reauth:"Your Notion sign-in expired. Reconnect Notion in claude.ai Settings → Connectors, then reload.",
+  server_not_connected:"Notion isn't connected for you. Add it in claude.ai Settings → Connectors, then reload.",
+  selection_required:"You have more than one Notion connector. Pick one when Claude asks, then reload.",
+  not_in_manifest:"Notion is turned off for this page. Allow it to load your tracker.",
+  approval_required:"Notion needs your OK before this page can read it.",
+  blocked_by_policy:"Notion isn't available to this page right now."};
+function notionDown(err){
+  const code=err&&err.code,msg=NOTION_FIX[code]||"Notion can't be reached right now.";
+  const ask=code==="approval_required"||code==="not_in_manifest";
+  if(["needs_reauth","server_not_connected","not_in_manifest","approval_required","blocked_by_policy","selection_required"].includes(code)){nRows=null;nTl=null}
+  say(esc(msg)+(ask?' <button class="btn" id="allow">Allow Notion</button>':"")+(nRows?" Showing the last loaded data.":fb.rows.length?" Showing an older read-only copy; edits are off.":""));
+  show();
+}
+document.addEventListener("click",async e=>{if(e.target.id!=="allow")return;e.target.disabled=true;
+  try{const r=await mcp.callTool(N,"notion-query-data-sources",q(POS));nRows=(await more(POS,r.payload||{})).map(fromNotion);say("");show();
+    mcp.invalidate(N,"notion-query-data-sources").catch(()=>{})}catch(err){notionDown(err)}});
+async function patch(id,data){
+  const r=rows.find(x=>x.id===id);if(!mcp||!live||!r||!r.page)return;
+  const props={"Updated by":"wyw (page "+TODAY+")"};
+  if("stage" in data)props.Stage=data.stage;
+  if("planDate" in data)props["date:Plan date:start"]=data.planDate||null;
+  if("notes" in data)props["My notes"]=data.notes;
+  Object.assign(r,data);render();
+  try{await mcp.callTool(N,"notion-update-page",{page_id:r.page,command:"update_properties",properties:props});mcp.invalidate(N,"notion-query-data-sources").catch(()=>{})}
+  catch(e){say("That change may not have saved to Notion ("+esc(e&&e.code||"error")+"). Reload to check, then try again.")}
+}
+async function patchNet(page,data){
+  const n=net.find(x=>x.page===page);if(!mcp||!live||!n)return;
+  const props={"Updated by":"wyw (page "+TODAY+")"};
+  if("status" in data){props.Status=data.status;if(!["Not contacted","Draft ready"].includes(data.status)){props["date:Last contact:start"]=TODAY;data.last=TODAY}}
+  if("notes" in data)props["My notes"]=data.notes;
+  Object.assign(n,data);renderNet();
+  try{await mcp.callTool(N,"notion-update-page",{page_id:page,command:"update_properties",properties:props});mcp.invalidate(N,"notion-query-data-sources").catch(()=>{})}
+  catch(e){say("That change may not have saved to Notion ("+esc(e&&e.code||"error")+"). Reload to check, then try again.")}
+}
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset?.nf!=="status")return;patchNet(t.closest("[data-nid]").dataset.nid,{status:t.value})});
+document.addEventListener("focusout",e=>{const t=e.target;if(t.dataset?.nf!=="notes")return;const id=t.closest("[data-nid]").dataset.nid,n=net.find(x=>x.page===id);if(n&&(n.notes||"")!==t.value)patchNet(id,{notes:t.value});setTimeout(render,0)});
 document.addEventListener("change",e=>{const t=e.target,f=t.dataset&&t.dataset.f,id=t.closest&&t.closest("[data-id]")?.dataset.id;if(!f||!id)return;
   if(f==="stage")patch(id,{stage:t.value});
-  if(f==="planDate"){patch(id,{planDate:t.value||{__delete__:true}});t.blur()}});
+  if(f==="planDate"){patch(id,{planDate:t.value});t.blur()}});
 document.addEventListener("focusout",e=>{const t=e.target;if(t.dataset?.f!=="notes")return;const id=t.closest(".c").dataset.id,r=rows.find(x=>x.id===id);if(r&&(r.notes||"")!==t.value)patch(id,{notes:t.value});setTimeout(render,0)});
 $("#add").addEventListener("submit",async e=>{
-  e.preventDefault();if(!db)return;
+  e.preventDefault();if(!mcp||!live)return;
   const f=new FormData(e.target),g=k=>String(f.get(k)||"").trim();
-  const id=(g("company")+"-"+g("title")).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80)||("role-"+Date.now());
-  const now=new Date().toISOString();
-  const doc={company:g("company"),title:g("title"),location:g("location"),pay:g("pay"),url:g("url"),fit:+g("fit")||3,posting:g("expectedOpen")?"unclear":"open",stage:"To apply",contacts:[],addedAt:now,updatedAt:now,updatedBy:"wyw (page)"};
-  if(g("planDate"))doc.planDate=g("planDate");if(/^\d{4}-\d{2}(-\d{2})?$/.test(g("expectedOpen")))doc.expectedOpen=g("expectedOpen");
-  try{await db.doc("positions/"+id).set(doc);e.target.reset()}catch(err){$("#status").style.display="";$("#status").textContent="Couldn't add that role. Please try again."}
+  const key=(g("company")+"-"+g("title")).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,80)||("role-"+Date.now());
+  if(rows.some(r=>r.id===key||(r.company.toLowerCase()===g("company").toLowerCase()&&r.title.toLowerCase()===g("title").toLowerCase()))){say("That role is already on the list.");return}
+  const p={Role:g("title"),Company:g("company"),Key:key,Stage:"To apply",Fit:Math.max(1,Math.min(5,+g("fit")||3)),Posting:g("expectedOpen")?"unclear":"open","date:Added on:start":TODAY,"Updated by":"wyw (page "+TODAY+")"};
+  if(g("location"))p.Location=g("location");if(g("pay"))p.Pay=g("pay");if(g("url").startsWith("https://"))p.Link=g("url");
+  if(g("planDate"))p["date:Plan date:start"]=g("planDate");if(/^\d{4}-\d{2}(-\d{2})?$/.test(g("expectedOpen")))p["Expected open"]=g("expectedOpen");
+  const btn=e.target.querySelector("button");btn.disabled=true;
+  try{await mcp.callTool(N,"notion-create-pages",{parent:{type:"data_source_id",data_source_id:POS.slice(13)},pages:[{properties:p}]});e.target.reset();say("");mcp.invalidate(N,"notion-query-data-sources").catch(()=>{})}
+  catch(err){say("Couldn't add that role to Notion ("+esc(err&&err.code||"error")+"). Check Notion before trying again, it may have been added.")}
+  finally{btn.disabled=false}
 });
 render();
 (async()=>{
-  const t=setTimeout(()=>{$("#status").textContent=rows.length?"Showing saved data; it may be out of date.":"The shared list can't be reached yet."},10000);
-  if(typeof claude==="undefined"||!claude.use){clearTimeout(t);$("#status").innerHTML='Your data is private and only loads inside Claude. <a href="https://claude.ai/artifact/VnUbf7L2vX6P9DDT6dFxfv">Open the tracker in Claude</a>.';return}
-  db=await claude.use("db");
-  if(!db){clearTimeout(t);$("#status").textContent="Sign in to claude.ai to see the shared list.";return}
-  try{const u=await claude.use("user");if(u&&u.can){const w=await u.can("data.write");if(w===false){canWrite=false;$("#addbox").style.display="none"}}}catch(e){}
-  db.collection("positions").onSnapshot(s=>{
-    rows=s.docs.map(d=>({id:d.id,...d.data()}));
-    if(!s.metadata.fromCache){clearTimeout(t);$("#status").style.display=rows.length?"none":"";if(!rows.length)$("#status").textContent="No roles yet."}
-    render();
-  },e=>{clearTimeout(t);$("#status").style.display="";$("#status").textContent="The shared list stopped updating. Reload the page to reconnect."});
-  db.collection("timeline").onSnapshot(s=>{tl=s.docs.map(d=>({id:d.id,...d.data()}));render()},()=>{});
+  if(typeof claude==="undefined"||!claude.use){say('Your data is private and only loads inside Claude. <a href="https://claude.ai/artifact/VnUbf7L2vX6P9DDT6dFxfv">Open the tracker in Claude</a>, or open it <a href="'+NOTION_PAGE+'">in Notion</a>.');return}
+  say("Loading your tracker from Notion…");
+  claude.use("db").then(db=>{if(!db)return;
+    db.collection("positions").onSnapshot(s=>{fb.rows=s.docs.map(d=>({id:d.id,...d.data()}));if(!live&&!nRows)show()},()=>{});
+    db.collection("timeline").onSnapshot(s=>{fb.tl=s.docs.map(d=>({id:d.id,...d.data()}));if(!live&&!nRows)show()},()=>{});
+  }).catch(()=>{});
+  mcp=await claude.use("mcp");
+  if(!mcp){say("Notion isn't available in this view. Open the tracker in claude.ai, or "+'<a href="'+NOTION_PAGE+'">open it in Notion</a>.');return}
+  mcp.watchTool(N,"notion-query-data-sources",q(POS),async ev=>{
+    if(ev.type==="error")return notionDown(ev.error);
+    try{nRows=(await more(POS,ev.result.payload||{})).map(fromNotion)}catch(err){return notionDown(err)}
+    const at=ev.result.cache?new Date(ev.result.cache.storedAt):null;
+    say(at&&Date.now()-at>120000?"Showing Notion data from "+esc(at.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))+"; refreshing…":"");
+    show();
+  },{refetchInterval:600000});
+  mcp.watchTool(N,"notion-query-data-sources",q(NETDS),async ev=>{if(ev.type!=="data")return;try{net=(await more(NETDS,ev.result.payload||{})).map(netFromNotion)}catch(err){return}if(nRows)show()},{refetchInterval:900000});
+  mcp.watchTool(N,"notion-query-data-sources",q(TLDS),ev=>{if(ev.type!=="data")return;nTl=((ev.result.payload||{}).results||[]).map(tlFromNotion);if(nRows)show()},{refetchInterval:3600000});
 })();
 }
 </script>
